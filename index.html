@@ -2925,10 +2925,28 @@
       function S() { return STRINGS[LANG]; }
       var THEME_ORDER = ["faith", "reflections", "stories", "tech"];
 
+      /* English mode is frozen at 2026-12-09 (user order 2026-12-18,
+         SITE_SPEC top override): the EN button stays, but EN mode
+         shows only the entries that existed when the English layer
+         was discontinued — dated 2026-12-09 or earlier (268 entries).
+         Entries from 2026-12-10 on must never appear in EN mode's
+         list, totals, type/theme counts, search results or Latest
+         card, and EN stats/date range stay at the freeze point.
+         Chinese mode is unaffected and always shows everything.
+         Every list/count/search/hero builder below must read its
+         entries through visibleEntries(), never ENTRIES directly.
+         STANDING RULE for rebuilds: keep this freeze. */
+      var EN_FREEZE_DATE = "2026-12-09";
+      function visibleEntries() {
+        return LANG === "en"
+          ? ENTRIES.filter(function (e) { return e.date <= EN_FREEZE_DATE; })
+          : ENTRIES;
+      }
+      function visibleDates() {
+        return visibleEntries().map(function (e) { return e.date; }).sort();
+      }
+
       var dates = ENTRIES.map(function (e) { return e.date; }).sort();
-      var withText = ENTRIES.filter(function (e) { return e.text; }).length;
-      var withCard = ENTRIES.filter(function (e) { return e.card; }).length;
-      var withAudio = ENTRIES.filter(function (e) { return e.audio && e.audio.length; }).length;
 
       /* ---------- two-layer filter ----------
          The chips under the search box filter by push TYPE (the simple
@@ -2943,9 +2961,10 @@
       function buildChips() {
         chipsEl.innerHTML = "";
         chipsEl.setAttribute("aria-label", S().filterLabel);
-        var counts = { all: ENTRIES.length };
+        var visEntries = visibleEntries();
+        var counts = { all: visEntries.length };
         TYPE_KEY_ORDER.forEach(function (t) { counts[t] = 0; });
-        ENTRIES.forEach(function (e) { counts[TYPE_KEY[e.type]]++; });
+        visEntries.forEach(function (e) { counts[TYPE_KEY[e.type]]++; });
         ["all"].concat(TYPE_KEY_ORDER).forEach(function (t) {
           var b = document.createElement("button");
           b.className = "chip";
@@ -2968,9 +2987,10 @@
       var themeMenuList = document.getElementById("themeMenuList");
       function buildThemeMenu() {
         themeMenuList.innerHTML = "";
-        var counts = { all: ENTRIES.length };
+        var visEntries = visibleEntries();
+        var counts = { all: visEntries.length };
         THEME_ORDER.forEach(function (t) { counts[t] = 0; });
-        ENTRIES.forEach(function (e) { counts[e.theme]++; });
+        visEntries.forEach(function (e) { counts[e.theme]++; });
         ["all"].concat(THEME_ORDER).forEach(function (t) {
           var b = document.createElement("button");
           b.className = "theme-item";
@@ -3059,7 +3079,7 @@
       function buildDays() {
         daysEl.innerHTML = "";
         var byDate = {};
-        ENTRIES.forEach(function (e) { (byDate[e.date] = byDate[e.date] || []).push(e); });
+        visibleEntries().forEach(function (e) { (byDate[e.date] = byDate[e.date] || []).push(e); });
         Object.keys(byDate).sort().reverse().forEach(function (date) {
           var sec = document.createElement("section");
           sec.className = "day";
@@ -3097,7 +3117,7 @@
       function buildHero() {
         heroEl.innerHTML = "";
         var latest = null;
-        ENTRIES.forEach(function (e) {
+        visibleEntries().forEach(function (e) {
           if (!latest || e.date >= latest.date) latest = e;
         });
         if (!latest) { heroEl.classList.add("hidden"); return; }
@@ -4633,7 +4653,8 @@
           });
           readStatsEl.innerHTML = S().stats(ds[0], ds[ds.length - 1], vis.length, nt, nc, na);
         } else {
-          readStatsEl.innerHTML = S().stats(dates[0], dates[dates.length - 1], 0, 0, 0, 0);
+          var vd = visibleDates();
+          readStatsEl.innerHTML = S().stats(vd[0], vd[vd.length - 1], 0, 0, 0, 0);
         }
         wrapDigits(readStatsEl);
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -4681,7 +4702,7 @@
         document.getElementById("missionBody").textContent = s.missionBody;
         document.getElementById("missionValues").textContent = s.missionValues;
         document.getElementById("footBrand").textContent = s.footBrand;
-        document.getElementById("pageFoot").textContent = s.foot(dates[0]);
+        document.getElementById("pageFoot").textContent = s.foot(visibleDates()[0]);
         document.getElementById("langZh").setAttribute("aria-pressed", LANG === "zh" ? "true" : "false");
         document.getElementById("langEn").setAttribute("aria-pressed", LANG === "en" ? "true" : "false");
         document.querySelectorAll(".mode-switch").forEach(function (g) { g.setAttribute("aria-label", s.modeLabel); });
